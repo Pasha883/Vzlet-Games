@@ -1,0 +1,35 @@
+[Unit]
+Description=Vzlet curator portal (.online)
+After=network.target
+
+[Service]
+Type=simple
+User=vzlet-portal
+Group=vzlet-portal
+StateDirectory=vzlet-portal
+StateDirectoryMode=0700
+WorkingDirectory=/opt/vzlet-portal/current
+ExecStart=/usr/bin/node server.mjs
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=32148
+Environment=GAMES_DATA=/var/lib/vzlet-portal
+Environment=PUBLIC_URL=https://vzlet-games.online
+Environment=EVENTS_FEED=/var/lib/vzlet-feed/events.json
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/var/lib/private -/opt/vzlet-games
+ReadOnlyPaths=/var/lib/vzlet-feed
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

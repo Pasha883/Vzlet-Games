@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" shape-rendering="crispEdges">
+  <title>Взлёт</title>
+  <g transform="translate(0 4)">
+    <path fill="#d51b10" d="M12 0h6v1h-1v2h-1v1h-1v2h-1v1h-1v2h-1v1H6V9h1V7h1V6h1V4h1V3h1V1h1z"/>
+    <path fill="#aa150d" d="M9 4h1v2h1v1h1v2H9z"/>
+    <path fill="#ef2416" d="M0 0h6v1h1v2h1v1h1v2h1v1h1v2h1v1H6V9H5V7H4V6H3V4H2V3H1V1H0z"/>
+  </g>
+</svg>

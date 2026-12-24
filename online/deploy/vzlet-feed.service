@@ -1,0 +1,23 @@
+[Unit]
+Description=Refresh closed Vzlet game reports for the curator portal
+
+[Service]
+Type=oneshot
+User=root
+Group=vzlet-portal
+WorkingDirectory=/opt/vzlet-portal/current
+ExecStart=/usr/bin/node export-events.mjs /var/lib/vzlet-games/games.sqlite /var/lib/vzlet-feed/events.json
+UMask=0027
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+ReadOnlyPaths=/var/lib/private/vzlet-games
+ReadWritePaths=/var/lib/vzlet-feed
+InaccessiblePaths=-/var/lib/vzlet-portal
+RestrictAddressFamilies=AF_UNIX

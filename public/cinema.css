@@ -1,0 +1,116 @@
+/* Киноклуб */
+.cin-open.btn{background:#ffaad3}
+.cin-pick{padding:14px 16px 17px;border-bottom:3px solid var(--ink)}
+.cin-pick .btn{width:100%}
+.cin-stage{display:block;position:relative;width:100%;aspect-ratio:12/5;overflow:hidden;background:var(--ink)}
+.cin-stage canvas[data-stage]{height:100%;position:absolute;inset:0;object-fit:cover}
+.cin-stage img{position:absolute;height:92%;max-width:62%;top:4%;left:50%;transform:translateX(-50%);object-fit:contain;box-shadow:0 0 0 2px var(--ink),3px 4px var(--ink)}
+.hub-thumb .cin-stage,.p-kind .cin-stage{height:100%}
+.out-cover .cin-stage,.cin-screen{border-bottom:3px solid var(--ink)}
+.cin-screen .cin-stage{aspect-ratio:1.55}
+.out-record .cin-stage{border:2px solid var(--ink);border-radius:8px;box-shadow:2px 3px var(--ink)}
+.cin-body{display:grid;gap:18px;padding:22px}
+.cin-body .text-link{padding:10px;color:#98204f}
+.cin-meta{display:block;color:var(--muted);font-size:15px;line-height:1.4;margin-top:6px}
+.cin-art,.cin-tile img{display:block;width:100%;border-radius:7px;box-shadow:2px 3px var(--ink);border:2px solid var(--ink);background:var(--ink);object-fit:contain}
+.cin-id{display:grid;align-items:center;gap:18px;grid-template-columns:clamp(82px,9vw,124px) minmax(0,1fr)}
+.cin-id .cin-art{max-height:190px}
+.cin-id h3,.cin-body h3,.cin-pass .cin-id h1,.cin-pass .cin-id h2,.cin-detail h3{font:800 clamp(22px,2.2vw,30px)/1.16 Golos,Arial,sans-serif;letter-spacing:-.03em}
+.cin-pass .out-text{gap:16px}
+.cin-pass .row{justify-content:space-between}
+.out-guest .cin-pass .out-prize{grid-row:auto}
+.cin-pass .cin-id{margin-bottom:4px}
+.cin-pass .cin-questions{padding-top:12px}
+.hub-appointment [data-discuss]{margin-top:10px}
+.cin-questions{border-top:2px dashed #d1c5f6;padding-top:16px}
+.cin-questions summary{font-weight:720;color:#4b29b7}
+.cin-questions p,.cin-questions ol{margin:12px 0 0}
+.cin-questions ol{padding-left:23px}
+.cin-questions li+li{margin-top:10px}
+.cin-questions li::marker{font-weight:750;color:#5a35ba}
+
+body:has(.cin-modal[open],.cin-discuss[open]){overflow:hidden}
+dialog.cin-modal,dialog.cin-discuss{overscroll-behavior:contain}
+dialog.cin-modal{width:min(980px,95vw);max-height:93dvh}
+.cin-modal .bar,.cin-discuss .bar{position:sticky;top:0;z-index:3}
+.cin-modal .inside{padding:0;gap:0}
+.cin-modal .bar h2{display:flex;align-items:center;gap:14px}
+.cin-modal .bar h2:before{content:'';width:30px;height:23px;background:repeating-linear-gradient(90deg,transparent 0 3px,var(--ink) 3px 6px),linear-gradient(transparent 25%,var(--ink) 25% 75%,transparent 75%),#fff9d8;border:3px solid var(--ink)}
+.cin-tools,.cin-actions.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;background:#f1edff;border-bottom:2px solid #d5ccff}
+.cin-tools label{flex:1;display:flex;position:relative;min-width:0}
+.cin-tools input{padding-left:40px;width:100%}
+.cin-tools label svg{position:absolute;top:50%;left:13px;transform:translateY(-50%);color:var(--purple)}
+.cin-tools>div{display:flex;gap:4px}
+.cin-tools button{border:2px solid transparent;min-height:40px;padding:6px 12px;border-radius:6px;font-weight:700;font-size:15px}
+.cin-tools button[aria-pressed=true]{background:var(--purple);color:white;border-color:var(--ink);box-shadow:1px 2px var(--ink)}
+.cin-grid{display:grid;align-items:start;gap:24px 18px;grid-template-columns:repeat(5,minmax(0,1fr));padding:22px}
+.cin-grid p{grid-column:1/-1}
+.cin-tile{text-align:left;position:relative;border-radius:8px}
+.cin-tile img{aspect-ratio:2/3}
+.cin-tile span{display:block;position:absolute;top:9px;left:-4px;background:var(--gold);font-size:13px;font-weight:800;line-height:1.5;border:2px solid var(--ink);box-shadow:1px 2px var(--ink);padding:0 6px;border-radius:5px}
+.cin-tile b{display:block;margin:11px 1px 0;line-height:1.25;font-size:16px}
+.cin-tile:is(:hover,:focus-visible){color:#5022cf}
+.cin-tile:is(:hover,:focus-visible) img{box-shadow:3px 4px var(--purple);border-color:var(--purple)}
+.cin-detail{display:grid;grid-template-columns:30% 1fr;gap:18px 28px;padding:24px;align-items:start;grid-template-rows:auto 1fr}
+.cin-detail>div:first-child{grid-row:span 2}
+.cin-detail .cin-art{max-height:52dvh}
+.cin-detail [data-alternate]{width:100%;margin-top:12px}
+.cin-detail .cin-questions{margin-top:20px}
+.cin-detail h3{font-size:clamp(23px,3vw,34px)}
+.cin-talk{display:grid;gap:20px}
+.cin-talk .cin-id{grid-template-columns:60px 1fr}
+.cin-talk .cin-id h3{font-size:23px}
+.cin-prompt{display:grid;align-content:center;gap:16px;min-height:215px;padding:24px;background:#ede7ff;border:2px solid var(--ink);border-radius:9px;box-shadow:2px 3px var(--ink)}
+.cin-prompt small{color:#512ab6;font:12px/1.6 var(--pixel)}
+.cin-prompt p{font-size:clamp(21px,2.1vw,27px);font-weight:720;letter-spacing:-.02em;line-height:1.3}
+.cin-move{display:grid;grid-template-columns:2fr 3fr;gap:14px}
+.cin-move button:disabled{opacity:.55}
+.cin-move [data-prev] svg{transform:rotate(180deg)}
+.cin-questions button{display:flex;gap:12px;text-align:left;width:100%;padding:12px 0}
+.cin-questions button+button{border-top:1px solid #dad1fb}
+.cin-questions button b{color:#572ebd}
+.cin-questions button:hover{color:#5225bd}
+@media(max-width:850px){
+  .cin-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cin-tools button{font-size:14px;padding:6px 8px}
+  .cin-selected .cin-screen .cin-stage{aspect-ratio:2.1}
+}
+@media(max-width:680px){
+  .cin-modal .bar,.cin-discuss .bar{padding:12px 14px}
+  .cin-tools,.cin-actions.row{padding:13px 15px;gap:10px}
+  .cin-tools{display:grid;grid-template-columns:minmax(0,1fr)}
+  .cin-tools button{flex:auto;font-size:14px;padding:4px;min-height:36px}
+  .cin-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 14px;padding:16px}
+  .cin-detail{grid-template-columns:36% minmax(0,1fr);padding:16px;gap:17px}
+  .cin-detail>div:first-child{grid-row:auto}
+  .cin-detail .cin-intro{align-self:center}
+  .cin-detail .cin-synopsis{grid-column:1/-1}
+  .cin-detail [data-alternate]{font-size:13px;padding:6px;gap:5px}
+  .cin-actions .btn{padding:8px 11px;font-size:14px;min-height:40px;gap:5px}
+  .cin-actions .out-back{font-size:14px}
+  .cin-body{padding:16px;gap:13px}
+  .cin-talk{gap:16px}
+  .cin-prompt{padding:16px}
+  .cin-id{gap:14px}
+  .cin-meta{font-size:14px}
+  .cin-move .btn{padding-inline:6px;font-size:15px;gap:6px}
+}
+@media(max-width:570px){
+  .cin-links{display:grid;grid-template-columns:auto 1fr;width:100%;gap:10px}
+  .cin-links .btn{height:100%;font-size:14px;padding:7px;gap:5px}
+  .cin-pass .out-prize{font-size:13px}
+  .cin-pass .row{gap:10px}
+  .cin-pass .row .btn{flex:auto}
+  .out-cover:has(.cin-stage) .out-state{top:8px;left:8px;font-size:11px;padding:3px 6px;gap:4px}
+}
+@media(max-width:480px){
+  .cin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cin-tile b{font-size:15px}
+  .cin-detail .cin-art{max-height:28dvh}
+}
+@media(max-width:370px){
+  .cin-actions .btn svg,.cin-links .btn svg,.cin-detail [data-alternate] svg{display:none}
+  .cin-detail h3,.cin-pass .cin-id h1,.cin-pass .cin-id h2{font-size:19px}
+  .cin-id{grid-template-columns:68px minmax(0,1fr)}
+  .cin-selected .cin-open{font-size:14px;padding:8px}
+}

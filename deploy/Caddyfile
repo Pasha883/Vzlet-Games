@@ -1,0 +1,7 @@
+vzlet-games.ru {
+    reverse_proxy 127.0.0.1:32147
+}
+
+vzlet-games.online {
+    redir https://vzlet-games.ru{uri} 302
+}

@@ -1,0 +1,6 @@
+vzlet-games.online {
+    request_body {
+        max_size 265MB
+    }
+    reverse_proxy 127.0.0.1:32148
+}

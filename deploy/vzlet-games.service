@@ -1,0 +1,31 @@
+[Unit]
+Description=Vzlet Games
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=vzlet-games
+StateDirectoryMode=0700
+WorkingDirectory=/opt/vzlet-games/current
+ExecStart=/usr/bin/node server.mjs
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=32147
+Environment=GAMES_DATA=/var/lib/vzlet-games
+Environment=PUBLIC_URL=https://vzlet-games.ru
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

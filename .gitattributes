@@ -1,0 +1,17 @@
+* text=auto
+*.sh text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.mp3 binary
+*.woff2 binary
+public/vendor/** linguist-vendored
+online/public/vendor/** linguist-vendored
+docs/** linguist-documentation

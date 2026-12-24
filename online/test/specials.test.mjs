@@ -1,0 +1,345 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {create,move,view,expire,publicResults,report} from '../engine.mjs'
+import {builtin,normalizeTemplate,drawnGame} from '../cabinet.mjs'
+import {effects,classic,roundDelta} from '../public/games.js'
+
+const finalCard={topic:'Музыка',q:'Кто написал «Времена года» для скрипки с оркестром?',a:'Вивальди'}
+function setup(settings,count=2,stages=[[0,1,2]],manual=false){
+  const rules={...classic,...settings}
+  const template=normalizeTemplate({...drawnGame('board',stages),rules})
+  const room=create('123456','board',1,JSON.parse(JSON.stringify(template)))
+  const op=(action,data={},actor=room.host)=>{
+    const result=move(room,actor,{turn:room.turn,action,...data})
+    if(action==='pick')expire(room,room.current.until)
+    return result
+  }
+  const teams=Array.from({length:count},(_,i)=>op(manual?'add':'join',{name:'Команда '+i,members:['Игрок '+i]},manual?room.host:''))
+  const start=()=>op('start',{seconds:15})
+  const state=(key='')=>JSON.parse(JSON.stringify(view(room,key)))
+  return {room,op,teams,state,start}
+}
+test('Кот скрывает вопрос до приземления, отвечает строго выбранная команда',()=>{
+  const {room,op,teams:[a,b,c],state,start}=setup({cats:1},3)
+  start()
+  const id=room.questions.findIndex(q=>q.effect==='cat')
+  assert.ok(id>=0)
+  assert.ok(state().field.every(q=>!q.effect))
+  move(room,a,{turn:room.turn,action:'pick',id})
+  assert.equal(state().phase,'selecting')
+  assert.equal(state().selection.effect,undefined)
+  assert.throws(()=>op('pass',{id:1},a))
+  assert.ok(expire(room,room.current.until))
+  assert.equal(state().phase,'pass')
+  for(const key of ['',room.host,a,b,c]){
+    assert.equal(state(key).current.q,undefined)
+    assert.equal(state(key).current.a,undefined)
+    assert.equal(state(key).current.until,0)
+  }
+  assert.throws(()=>op('pass',{id:1},b))
+  assert.throws(()=>op('pass',{id:0},a))
+  assert.throws(()=>op('pass',{id:9}))
+  assert.throws(()=>op('buzz',{},b))
+  op('cancel')
+  op('pick',{id})
+  const before=Date.now()
+  op('pass',{id:1},a)
+  const landing=room.current.until
+  assert.ok(landing>=before+2400&&landing<=Date.now()+2400)
+  assert.equal(expire(room,landing-1),false)
+  for(const key of ['',room.host,a,b,c]){
+    const {phase,current,handoff}=state(key)
+    assert.equal(phase,'handoff')
+    assert.deepEqual(handoff,{from:0,to:1,until:landing,duration:2400})
+    assert.equal(current.first,null)
+    assert.equal(current.until,0)
+    for(const field of ['q','a','audio','options'])assert.ok(!(field in current))
+  }
+  assert.throws(()=>op('pass',{id:2},a))
+  assert.throws(()=>op('buzz',{},b))
+  for(const action of ['right','wrong','pause','more','launch','stop'])assert.throws(()=>op(action))
+  const flightTurn=room.turn
+  assert.equal(expire(room,landing),true)
+  assert.throws(()=>op('wrong',{turn:flightTurn}))
+  assert.equal(state().handoff,undefined)
+  const until=room.current.until
+  assert.equal(until,landing+15000)
+  for(const key of ['',room.host,a,b,c]){
+    const {phase,current}=state(key)
+    assert.equal(phase,'buzz')
+    assert.equal(current.q,room.questions[id].q)
+    assert.equal(current.first,1)
+    assert.equal(current.recipient,1)
+    assert.equal(current.until,until)
+  }
+  assert.throws(()=>op('pass',{id:2}))
+  assert.throws(()=>op('buzz',{},a))
+  assert.throws(()=>op('buzz',{id:2}))
+  assert.throws(()=>op('buzz',{},b))
+  assert.throws(()=>op('unbuzz'))
+  assert.equal(room.current.until,until)
+  op('wrong')
+  assert.equal(room.phase,'reveal')
+  assert.equal(state().teams[1].score,-room.questions[id].points)
+  op('redo')
+  assert.equal(room.phase,'pass')
+  op('pass',{id:2})
+  expire(room,room.current.until)
+  assert.equal(state(c).current.first,2)
+  op('right')
+  assert.equal(state().teams[1].score,0)
+  assert.equal(state().teams[2].score,room.questions[id].points)
+  assert.equal(report(room).rounds[0].recipient,2)
+})
+test('Передача ведущим первой команде запускает заданный лимит, поддерживает паузу и продление',()=>{
+  const {room,op,state}=setup({cats:1},2,[[0,1]],true)
+  op('start',{seconds:27})
+  const cat=room.questions.findIndex(q=>q.effect==='cat')
+  op('pick',{id:1-cat})
+  op('buzz',{id:1});op('right');op('next')
+  assert.equal(room.picker,1)
+  op('pick',{id:cat})
+  op('pass',{id:0})
+  assert.equal(state().phase,'handoff')
+  const opened=room.current.until+300
+  assert.equal(expire(room,opened),true)
+  assert.equal(state().phase,'buzz')
+  assert.equal(state().current.first,0)
+  assert.equal(state().current.recipient,0)
+  assert.equal(room.current.until,opened+27000)
+  op('pause')
+  assert.equal(expire(room,room.current.until+30000),false)
+  op('resume')
+  assert.equal(state().phase,'buzz')
+  assert.equal(expire(room,room.current.until),true)
+  assert.equal(state().phase,'timeout')
+  assert.throws(()=>op('unbuzz'))
+  op('more')
+  assert.equal(state().current.first,0)
+  op('right')
+  assert.deepEqual(state().current.good,[0])
+})
+test('Отмена полёта оставляет вопрос на поле и не запускает отложенный таймер',()=>{
+  const {room,op,start}=setup({cats:1},2,[[0]])
+  start()
+  op('pick',{id:0});op('pass',{id:1})
+  const landing=room.current.until
+  op('cancel')
+  assert.equal(expire(room,landing),false)
+  assert.equal(room.phase,'board')
+  op('pick',{id:0})
+  assert.equal(room.phase,'pass')
+})
+test('Старая комната с переданным котом получает таймер один раз',()=>{
+  const {room,op,start}=setup({cats:1},2,[[0]])
+  start()
+  op('pick',{id:0})
+  room.current.recipient=1
+  room.phase='active'
+  assert.equal(expire(room,1000),true)
+  assert.equal(room.phase,'buzz')
+  assert.equal(room.current.first,1)
+  assert.equal(room.current.until,16000)
+  assert.equal(expire(room,3000),false)
+  assert.equal(room.current.until,16000)
+})
+test('Заставка скрывает вопрос до конца анимации, повтор и отмена не открывают старые кнопки',()=>{
+  const {room,op,start,state,teams}=setup({modifiers:1},2,[[0]])
+  start()
+  op('pick',{id:0})
+  const {turn,current:{until}}=room
+  for(const key of ['',room.host,...teams]){
+    const snapshot=state(key)
+    assert.equal(snapshot.phase,'modifier')
+    assert.deepEqual(snapshot.modifier,{until,duration:3400})
+    assert.equal(snapshot.current.effect,room.questions[0].effect)
+    assert.equal(snapshot.current.until,0)
+    for(const field of ['q','a','audio','options'])assert.ok(!(field in snapshot.current))
+  }
+  assert.equal(expire(room,until-1),false)
+  assert.throws(()=>op('buzz',{},teams[1]))
+  for(const action of ['buzz','right','wrong','pause','launch','stop','more'])assert.throws(()=>op(action,{id:0}))
+  assert.equal(expire(room,until),true)
+  assert.equal(state().phase,'active')
+  assert.equal(state().modifier,undefined)
+  assert.equal(state().current.q,room.questions[0].q)
+  assert.equal(state().current.until,0)
+  assert.throws(()=>op('buzz',{turn},teams[1]))
+  op('buzz',{},teams[1]);op('right');op('redo')
+  assert.equal(state().phase,'modifier')
+  op('cancel')
+  assert.equal(expire(room,until+10000),false)
+  assert.equal(state().phase,'board')
+})
+test('Каждый тур получает свой набор, все шесть эффектов меняют цену, штраф или время',()=>{
+  const {room,op,start,state}=setup({cats:1,modifiers:6},2,[[0,1,2,3,4,5,6],[7,8,9,10,11,12,13]])
+  start()
+  for(const stage of [1,2]){
+    const row=room.questions.filter(q=>(q.stage||1)===stage)
+    assert.deepEqual(new Set(row.map(q=>q.effect)),new Set(Object.keys(effects)))
+  }
+  for(const [id,q] of room.questions.entries()){
+    op('pick',{id})
+    if(q.effect==='cat'){
+      op('pass',{id:1-room.picker});expire(room,room.current.until);op('right')
+    }else{
+      const sec=q.effect==='rush'?8:q.effect==='extra'?25:15
+      const gain=q.effect==='double'?2*q.points:q.effect==='half'?q.points/2:q.points
+      const loss=q.effect==='risk'?-2*q.points:q.effect==='shield'?0:-gain
+      assert.equal(state().current.seconds,sec)
+      assert.equal(state().current.points,gain)
+      assert.equal(state().phase,'modifier')
+      assert.ok(expire(room,room.current.until))
+      const now=Date.now()
+      op('buzz',{id:0})
+      assert.ok(room.current.until>=now+sec*1000&&room.current.until<=Date.now()+sec*1000)
+      op('wrong');op('buzz',{id:1});op('right')
+      assert.deepEqual(state().current.changes,[loss,gain])
+      assert.equal(report(room).rounds.at(-1).effect,q.effect)
+    }
+    op('next')
+  }
+  assert.equal(room.phase,'finished')
+})
+test('Штраф за ошибку и неудачный перехват равен цене на экране, с риском он удваивается',()=>{
+  for(const [effect,price,penalty] of [[undefined,375,375],['risk',375,750],['shield',375,0],['half',188,188],['double',750,750]]){
+    const {room,op,state,start}=setup({},2,[[0]])
+    start()
+    Object.assign(room.questions[0],{points:375,effect})
+    op('pick',{id:0})
+    if(effect)expire(room,room.current.until)
+    assert.equal(state().current.points,price)
+    assert.equal(state(room.host).current.penalty,penalty)
+    for(const id of [0,1]){op('buzz',{id});op('wrong')}
+    const changes=[-penalty||0,-penalty||0]
+    assert.deepEqual(state().current.changes,changes)
+    assert.deepEqual(report(room).rounds[0].changes,changes)
+    assert.deepEqual(state().teams.map(t=>t.score),changes)
+    op('redo')
+    assert.deepEqual(state().teams.map(t=>t.score),[0,0])
+  }
+})
+test('Старые штрафы в архивах и общий счёт не пересчитываются по новым правилам',()=>{
+  const {room,op,start}=setup({},2,[[0,1,2]])
+  start()
+  for(const [id,q] of room.questions.entries()){
+    q.points=400
+    op('pick',{id});op('buzz',{id:0});op('wrong');op('buzz',{id:1});op('right')
+    if(id===0)delete room.log[id].changes
+    if(id===1)room.log[id].changes=[-200,400]
+    op('next')
+  }
+  const result=report(room)
+  assert.deepEqual(result.rounds.map(q=>roundDelta('board',q,0)),[-100,-200,-400])
+  assert.deepEqual(result.teams.map(t=>t.score),[-700,1200])
+})
+test('У одной команды не бывает котов, настройки доступны только ведущему в лобби',()=>{
+  const {room,op,state,start,teams}=setup({cats:2},1,[[0]])
+  assert.throws(()=>op('rules',{rules:classic},teams[0]))
+  for(const changes of [{cats:4},{modifiers:1.5},{finale:1},{cats:-1},{finale:true,card:{}}]){
+    assert.throws(()=>op('rules',{rules:{...classic,...changes}}),{status:400})
+  }
+  op('rules',{rules:{...classic,cats:1,finale:true}})
+  start()
+  assert.equal(room.questions[0].effect,undefined)
+  assert.equal(room.questions.length,2)
+  assert.equal(state().field.length,1)
+  assert.throws(()=>op('rules',{rules:classic}))
+  assert.throws(()=>op('pick',{id:1}))
+  op('pick',{id:0});op('buzz',{id:0});op('wrong');op('next')
+  assert.equal(room.phase,'bets')
+  assert.throws(()=>op('bet',{id:0,amount:1}))
+  op('lockBets')
+  assert.equal(state(teams[0]).current.myBet,0)
+  assert.ok(state().current.q)
+})
+test('Суперфинал со сменой ставки, скрытыми ответами и исправлением зачёта',()=>{
+  const {room,op,start,teams:[a,b,c],state}=setup({finale:true,card:finalCard},3,[[0],[1,2]])
+  assert.deepEqual(state(room.host).rules.card,finalCard)
+  assert.ok(!JSON.stringify(state(a)).includes(finalCard.a))
+  start()
+  for(const id of [0,2,1]){
+    op('pick',{id});op('buzz',{id});op('right')
+    assert.equal(!!state().nextFinal,id===1)
+    op('next')
+  }
+  assert.equal(room.phase,'bets')
+  assert.equal(state().current.topic,finalCard.topic)
+  assert.equal(state().count,4)
+  for(const amount of [-1,101,5.1,'100'])assert.throws(()=>op('bet',{amount},a))
+  op('bet',{amount:10},a);op('bet',{amount:100},a)
+  op('bet',{amount:150},b);op('bet',{amount:300},c)
+  assert.throws(()=>op('bet',{id:0,amount:1}))
+  assert.equal(state(a).current.myBet,100)
+  for(const viewer of ['',room.host,a,b,c]){
+    assert.equal(state(viewer).current.q,undefined)
+    assert.equal(state(viewer).current.a,undefined)
+    assert.equal(state(viewer).current.bets,undefined)
+    assert.deepEqual(state(viewer).current.placed,[0,1,2])
+  }
+  assert.throws(()=>op('lockBets',{},a))
+  assert.throws(()=>op('cancel'))
+  op('lockBets')
+  assert.equal(expire(room),false)
+  assert.equal(state(a).current.q,finalCard.q)
+  assert.equal(state(a).current.a,undefined)
+  assert.throws(()=>op('bet',{amount:0},a))
+  op('launch')
+  assert.ok(room.current.until-Date.now()>59000)
+  assert.equal(expire(room),false)
+  assert.throws(()=>op('buzz',{},a))
+  op('answer',{answer:'Вивальди'},a)
+  op('answer',{answer:'Бах'},b)
+  assert.equal(state(a).current.answers,undefined)
+  op('pause');op('more');op('resume')
+  room.current.until=Date.now()-1
+  assert.ok(expire(room))
+  assert.equal(room.phase,'judge')
+  assert.equal(state(room.host).current.answers[0],'Вивальди')
+  assert.equal(state(room.host).current.bets,undefined)
+  op('judge',{good:[1]})
+  assert.deepEqual(state().current.changes,[-100,150,-300])
+  op('redo')
+  assert.throws(()=>op('more'))
+  assert.deepEqual(state().teams.map(t=>t.score),[100,200,300])
+  op('judge',{good:[0]})
+  assert.deepEqual(state().current.bets,{0:100,1:150,2:300})
+  assert.deepEqual(state().teams.map(t=>t.score),[200,50,0])
+  op('next')
+  assert.equal(room.phase,'finished')
+  assert.equal(state(a).award.coins,6)
+  assert.equal(state(c).award.coins,4)
+  const result=publicResults(room)
+  assert.equal(result.games[0].teams[0].score,200)
+  assert.ok(!JSON.stringify(result).includes('bets'))
+  assert.deepEqual(report(room).rounds.at(-1).changes,[100,-150,-300])
+  op('new',{kind:'board'})
+  assert.deepEqual(room.rules,classic)
+  assert.deepEqual(room.archives[0].rounds.at(-1).changes,[100,-150,-300])
+  assert.equal(state().count,18)
+})
+test('Досрочный суперфинал завершает игру без учёта пропущенных ячеек',()=>{
+  const {op,room,start,state,teams}=setup({finale:true},2,[[0,1],[2,3]])
+  start()
+  assert.throws(()=>op('toFinal'))
+  op('pick',{id:1});op('buzz',{id:1});op('right');op('next')
+  assert.throws(()=>op('toFinal',{},teams[1]))
+  op('toFinal')
+  assert.equal(state().count,2)
+  op('bet',{amount:200},teams[1]);op('lockBets');op('launch');op('stop');op('judge',{good:[1]})
+  assert.equal(state().count,2)
+  assert.equal(state().nextStage,undefined)
+  op('next')
+  assert.equal(room.phase,'finished')
+  assert.equal(report(room).rounds.length,2)
+  assert.equal(report(room).teams[1].score,400)
+})
+test('Финал можно провести с пульта, пропущенная ставка равна нулю',()=>{
+  const {op,room,start,state}=setup({finale:true},2,[[0]],true)
+  start();op('pick',{id:0});op('buzz',{id:0});op('right');op('next')
+  op('bet',{id:0,amount:10});op('bet',{id:0,amount:100})
+  op('lockBets');op('launch');op('stop');op('judge',{good:[0]})
+  assert.equal(state().teams[0].score,200)
+  assert.deepEqual(room.log.at(-1).bets,{0:100,1:0})
+  assert.deepEqual(room.log.at(-1).bad,[])
+})
